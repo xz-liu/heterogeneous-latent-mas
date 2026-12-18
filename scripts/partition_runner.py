@@ -643,6 +643,10 @@ def _build_partition_cmd(
         cmd.extend(["--max_samples", str(args.max_samples)])
     if args.agent_devices:
         cmd.extend(["--agent_devices", args.agent_devices])
+    steps = args.latent_steps
+    if steps is None:
+        steps = 8 if method == "vision_latent_mas_codec_new" else 1024
+    cmd.extend(["--latent_steps", str(steps)])
     if method == "vision_latent_mas_codec_new":
         cmd.extend(
             [
@@ -670,19 +674,8 @@ def _build_partition_cmd(
             cmd.extend(["--vision_codec_dummy_image_sizes", args.vision_codec_dummy_image_sizes])
         if args.vision_codec_dummy_image_spec_json:
             cmd.extend(["--vision_codec_dummy_image_spec_json", args.vision_codec_dummy_image_spec_json])
-    elif method == "latent_mas_hybrid":
-        cmd.extend(["--latent_steps", str(args.latent_steps)])
-    else:
-        cmd.extend(
-            [
-                "--latent_steps",
-                str(args.latent_steps),
-                "--prefix_postproc",
-                args.prefix_postproc,
-                "--prefix_len",
-                str(args.prefix_len),
-            ]
-        )
+    elif method != "latent_mas_hybrid":
+        cmd.extend(["--prefix_postproc", args.prefix_postproc, "--prefix_len", str(args.prefix_len)])
     return cmd
 
 
@@ -956,7 +949,7 @@ def main() -> None:
         default="12,8,4,2,1",
         help="Descending batch-size levels used for OOM retries (comma-separated).",
     )
-    parser.add_argument("--latent_steps", type=int, default=1024)
+    parser.add_argument("--latent_steps", type=int, help="Defaults to 8 for VW and 1024 for other methods.")
     parser.add_argument("--prefix_postproc", type=str, default="mean_and_norm_match")
     parser.add_argument("--prefix_len", type=int, default=64)
     parser.add_argument("--max_samples", type=int, default=-1, help="Passed through to run.py when >0.")

@@ -17,23 +17,9 @@ from data import (
     load_humanevalplus,
     load_medqa
 )
-from methods.baseline import BaselineMethod
-from methods.latent_mas import LatentMASMethod
-from methods.latent_mas_hybird import LatentMASMethod as HybridLatentMASMethod
 from methods import default_agents as method_default_agents
-from methods.procrustes_latent_mas import ProcrustesLatentMASMethod
 from methods.text_mas import TextMASMethod
-from methods.text_mas_c2c import TextMASC2CMethod
-# from methods.Vision_latent_mas import VisionLatentMASMethod
-# from methods.Vision_latent_mas_EX import VisionLatentMASMethodEX
-# from methods.vision_latent_mas_proto import VisionLatentMASMethodPROTO
-# from methods.vision_latent_mas_codec import VisionLatentMASMethodCodec
 from methods.vision_latent_mas_codec_new import VisionLatentMASMethodCODECNew
-from methods.vision_latent_mas_codec_vllm import (
-    VisionLatentMASMethodCODECVLLM,
-    VLLMMultimodalWrapper,
-)
-from methods.vision_latent_mas_codec_sglang import VisionLatentMASMethodCODECSGLang
 from methods.vision_latent_mas_ocr import VisionLatentMASMethodOCR
 from models import ModelWrapper, _past_length
 from utils import auto_device, extract_answer_with_meta, extract_markdown_python_block, normalize_answer, run_with_timeout, set_seed
@@ -721,6 +707,18 @@ def main():
     parser.add_argument("--sglang_chat_templates", type=str, default="")
 
     args = parser.parse_args()
+
+    # The released VW checkpoints only need the PyTorch codec backend.
+    if args.method == "baseline":
+        from methods.baseline import BaselineMethod
+    elif args.method == "latent_mas":
+        from methods.latent_mas import LatentMASMethod
+    elif args.method == "latent_mas_hybrid":
+        from methods.latent_mas_hybird import LatentMASMethod as HybridLatentMASMethod
+    elif args.method == "text_mas_c2c":
+        from methods.text_mas_c2c import TextMASC2CMethod
+    elif args.method == "vision_latent_mas_codec_vllm":
+        from methods.vision_latent_mas_codec_vllm import VLLMMultimodalWrapper
 
     if args.num_partitions < 1:
         raise ValueError("--num_partitions must be >= 1.")

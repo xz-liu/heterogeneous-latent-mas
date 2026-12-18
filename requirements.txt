@@ -5,3 +5,6 @@ tqdm
 accelerate
 datasets
 num2words
+matplotlib
+pillow
+torchvision

@@ -22,3 +22,5 @@ scripts/squash*
 # DS_Store files (macOS)
 .DS_Store
 
+# Downloaded Vision Wormhole checkpoints
+/checkpoints/

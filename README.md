@@ -1,28 +1,70 @@
-#  [The *Vision Wormhole*: Latent-Space Communication in Heterogeneous Multi-Agent Systems](https://arxiv.org/abs/2602.15382)
+# [*Vision Wormhole*: Latent-Space Communication in Heterogeneous Multi-Agent Systems](https://openreview.net/forum?id=AGeAHsA41k)
 
+[ICLR 2027](https://openreview.net/forum?id=AGeAHsA41k) · [arXiv](https://arxiv.org/abs/2602.15382) · [Checkpoints](https://huggingface.co/xz-liu/vision-wormhole)
 
-Multi-Agent Systems (MAS) powered by Large Language Models have unlocked advanced collaborative reasoning, yet they remain shackled by the inefficiency of discrete text communication, which imposes significant runtime overhead and information quantization loss. While latent state transfer offers a high-bandwidth alternative, existing approaches either assume homogeneous sender-receiver architectures or rely on pair-specific learned translators, limiting scalability and modularity across diverse model families with disjoint manifolds. In this work, we propose the Vision Wormhole, a novel framework that repurposes the visual interface of Vision-Language Models (VLMs) to enable model-agnostic, text-free communication. By introducing a Universal Visual Codec, we map heterogeneous reasoning traces into a shared continuous latent space and inject them directly into the receiver's visual pathway, effectively treating the vision encoder as a universal port for inter-agent telepathy. Our framework adopts a hub-and-spoke topology to reduce pairwise alignment complexity from O(N^2) to O(N) and leverages a label-free, teacher-student distillation objective to align the high-speed visual channel with the robust reasoning patterns of the text pathway. Extensive experiments across heterogeneous model families (e.g., Qwen-VL, Gemma) demonstrate that the Vision Wormhole reduces end-to-end wall-clock time in controlled comparisons while maintaining reasoning fidelity comparable to standard text-based MAS. 
+Vision Wormhole lets heterogeneous, frozen vision-language models exchange continuous messages through their native image-token spans. Each model learns its own codec through self-distillation. Affine maps connect the codecs through a shared reference space. Across six team configurations and nine reasoning benchmarks, Vision Wormhole improves accuracy by 6.0 percentage points on average over text-mediated MAS and achieves a 1.69× geometric-mean speedup in batch-normalized end-to-end runtime.
 
 ![Vision Wormhole teaser](assets/teaser_wormhole_page2.png)
 
-**Note:** *This is an ongoing project. We are actively working on improving the performance, and will include more experiments, baselines, and analyses in the near future. Stay tuned!*
-
 ## Updates
 
-- **March 3, 2026:** We added two new baselines: `OCR` (convert text to an image, then feed that image to the next agent) and [`latent_mas_hybrid`](https://github.com/nhminle/LatentMAS-Hybrid). We will update their results in our paper soon.
+- **December 2026** — Vision Wormhole was accepted at ICLR 2027. The [six main-experiment checkpoints](https://huggingface.co/xz-liu/vision-wormhole/tree/main) include the codecs and alignment maps for every team in Figures 4 and 5.
+- **March 2026** — We added OCR relay and [LatentMAS-Hybrid](https://github.com/nhminle/LatentMAS-Hybrid).
 
 ## Environment Setup
 
-Recommended: Python 3.10+ with a CUDA-enabled PyTorch install.
-
+Use Python 3.10+ and a CUDA-enabled PyTorch installation. The SmolVLM2/Qwen example below was tested with Python 3.10, PyTorch 2.9.1 and Transformers 4.57.1.
 
 ```bash
-pip install transformers==5.0.0 datasets accelerate bitsandbytes einops vllm matplotlib torch torchvision torchaudio tqdm openai wandb nvitop timm
-# For LFM model: 
-pip install git+https://github.com/huggingface/transformers.git@2a5ba8b53d298ed8421e09831bf96bb6d056a24d pillow
+pip install transformers==4.57.1 datasets accelerate numpy tqdm pillow matplotlib torchvision "huggingface_hub>=0.34,<1"
 ```
 
-## Quick Start
+Install vLLM separately for the LatentMAS-Hybrid baseline. For LFM teams, use a separate environment with the [LFM-compatible Transformers revision](https://github.com/huggingface/transformers/commit/2a5ba8b53d298ed8421e09831bf96bb6d056a24d). For Gemma teams, make sure your Hugging Face account can access [Gemma 3 4B](https://huggingface.co/google/gemma-3-4b-it).
+
+```bash
+# LFM teams
+pip install git+https://github.com/huggingface/transformers.git@2a5ba8b53d298ed8421e09831bf96bb6d056a24d
+```
+
+## Run a released checkpoint
+
+Each file contains the trained encoders, decoders and alignment maps for one team. The runner loads the frozen backbones separately. To run one GSM8K question with SmolVLM2 and Qwen, run the following commands from the repository root.
+
+```bash
+hf download xz-liu/vision-wormhole codec_qwen3vl2b_smolvlm22b_merged.pt --local-dir checkpoints
+python run.py --method vision_latent_mas_codec_new \
+  --task gsm8k --prompt sequential --max_samples 1 \
+  --agent_model_names 'Qwen/Qwen3-VL-2B-Thinking,HuggingFaceTB/SmolVLM2-2.2B-Instruct' \
+  --role_model_map '{"planner":1,"critic":0,"refiner":1,"judger":0}' \
+  --vision_codec_path checkpoints/codec_qwen3vl2b_smolvlm22b_merged.pt \
+  --agent_devices cuda:0 --latent_steps 8 --generate_bs 4 --max_new_tokens 2048
+```
+
+Remove `--max_samples 1` to evaluate the full split. In the main experiments each intermediate role runs **8 latent steps**. The 1,024-step rollout in the training recipe is used to train the codec.
+
+| Checkpoint | Planner → Critic → Refiner → Judger | Alignment anchors |
+|---|---|---:|
+| [SmolVLM2 / Gemma](https://huggingface.co/xz-liu/vision-wormhole/resolve/main/codec_gemma_smol_merged.pt) | Smol → Gemma → Smol → Gemma | 300 |
+| [SmolVLM2 / Qwen](https://huggingface.co/xz-liu/vision-wormhole/resolve/main/codec_qwen3vl2b_smolvlm22b_merged.pt) | Smol → Qwen → Smol → Qwen | 300 |
+| [Gemma / Qwen](https://huggingface.co/xz-liu/vision-wormhole/resolve/main/codec_qwen_gemma_merged.pt) | Gemma → Qwen → Gemma → Qwen | 300 |
+| [LFM / Gemma](https://huggingface.co/xz-liu/vision-wormhole/resolve/main/codec_lfm25_16b_gemma34b_merged.pt) | LFM → Gemma → LFM → Gemma | 300 |
+| [LFM / Qwen](https://huggingface.co/xz-liu/vision-wormhole/resolve/main/codec_lfm25_16b_qwen3vl2b_merged.pt) | LFM → Qwen → LFM → Qwen | 300 |
+| [Four-model pool](https://huggingface.co/xz-liu/vision-wormhole/resolve/main/codec_lfm25_qwen3vl2b_gemma34b_smolvlm22b_merged_qwenref_a300_b2.pt) | Smol → LFM → Gemma → Qwen | 10 |
+
+To limit alignment cost, we use [10 shared anchors](https://github.com/xz-liu/heterogeneous-latent-mas/blob/main/train_vision_latent_mas_codec_new.py#L2291-L2303) for the four-model pool.
+
+Use [teams.json](https://huggingface.co/xz-liu/vision-wormhole/blob/main/teams.json) for the exact model IDs and zero-based role assignments. For each checkpoint, join the `models` list with commas for `--agent_model_names` and pass `role_model_map` as JSON. The four-model pool uses `--agent_devices cuda:0,cuda:1,cuda:1,cuda:0` in that order.
+
+To download and verify all six files on Linux, run
+
+```bash
+hf download xz-liu/vision-wormhole --include "*.pt" "teams.json" "SHA256SUMS" --local-dir checkpoints
+(cd checkpoints && sha256sum -c SHA256SUMS)
+```
+
+## Training and evaluation
+
+Steps 1–3 are optional when using a released checkpoint. Step 4 shows a partitioned run with the LFM/Qwen team.
 
 ### 1) Train a codec for one model (run once per model)
 
@@ -76,11 +118,10 @@ python scripts/preprocess_dataset.py \
 
 ### 4) Launch partitioned experiments with `launch_partition_run.sh` (2-model example)
 
-We have provided a convenient script `launch_partition_run.sh` that handles the entire workflow of partitioning, caching, and running experiments across multiple GPUs. You can customize the environment variables to specify your models, tasks, methods, and other parameters. Here's an example command to run a partitioned experiment with two models (Qwen3-VL-2B-Thinking and LFM2.5-VL-1.6B) using the merged codec checkpoint:
+This example distributes nine benchmarks across eight GPUs with one GPU per worker. Adjust `GPUS` to match your system. Set a new `RUN_NAME`, log directory and prediction directory when changing the checkpoint or rollout length to avoid reusing previous results.
 
 ```bash
-mkdir -p logs
-mkdir -p preds_jsonl
+mkdir -p logs preds_jsonl
 nohup env \
   RUN_NAME=exp_lfm25_qwen2b_vcodec \
   GPUS=0,1,2,3,4,5,6,7 \
@@ -97,24 +138,26 @@ nohup env \
   GENERATE_BS=12 \
   AUTO_GENERATE_BS=1 \
   OOM_RETRY_LEVELS=12,8,4,2,1 \
-  LATENT_STEPS=1024 \
+  LATENT_STEPS=8 \
   SCHEDULER=queue \
   LOG_DIR=logs/exp_lfm25_qwen2b_vcodec \
   JSONL_DIR=preds_jsonl/exp_lfm25_qwen2b_vcodec \
   SUMMARY_JSON=logs/exp_lfm25_qwen2b_vcodec_partition_pool_summary.json \
   bash scripts/launch_partition_run.sh \
   > logs/exp_lfm25_qwen2b_vcodec.launch.log 2>&1 < /dev/null &
-
 ```
 
 This writes per-partition logs to `logs/` and predictions to `preds_jsonl/` by default.
 
 ## Citation
+
 ```bibtex
-@misc{liu2026vision,
-      title={The Vision Wormhole: Latent-Space Communication in Heterogeneous Multi-Agent Systems}, 
-      author={Xiaoze Liu and Ruowang Zhang and Weichen Yu and Siheng Xiong and Liu He and Feijie Wu and Hoin Jung and Matt Fredrikson and Xiaoqian Wang and Jing Gao},
-      year={2026},
+@inproceedings{liu2027visionwormhole,
+  title = {Vision Wormhole: Latent-Space Communication in Heterogeneous Multi-Agent Systems},
+  author = {Xiaoze Liu and Ruowang Zhang and Weichen Yu and Siheng Xiong and Liu He and Feijie Wu and Hoin Jung and Matt Fredrikson and Xiaoqian Wang and Jing Gao},
+  booktitle = {International Conference on Learning Representations},
+  year = {2027},
+  url = {https://openreview.net/forum?id=AGeAHsA41k}
 }
 ```
 

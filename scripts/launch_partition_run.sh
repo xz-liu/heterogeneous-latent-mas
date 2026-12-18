@@ -43,7 +43,7 @@ VISION_CODEC_CHECK_DUMMY_IMG_TOKENS="${VISION_CODEC_CHECK_DUMMY_IMG_TOKENS:-0}"
 VISION_CODEC_REQUIRE_DUMMY_IMG_TOKENS_MATCH="${VISION_CODEC_REQUIRE_DUMMY_IMG_TOKENS_MATCH:-0}"
 
 GENERATE_BS="${GENERATE_BS:-4}"
-LATENT_STEPS="${LATENT_STEPS:-1024}"
+LATENT_STEPS="${LATENT_STEPS:-}"
 PREFIX_POSTPROC="${PREFIX_POSTPROC:-mean_and_norm_match}"
 PREFIX_LEN="${PREFIX_LEN:-64}"
 TEXT_MAS_CONTEXT_LENGTH="${TEXT_MAS_CONTEXT_LENGTH:--1}"
@@ -182,6 +182,9 @@ echo "[config] text_mas_context_length=$TEXT_MAS_CONTEXT_LENGTH"
 echo "[config] jsonl_dir=$JSONL_DIR log_dir=$LOG_DIR summary_json=$SUMMARY_JSON"
 
 POOL_EXTRA_ARGS=()
+if [[ -n "$LATENT_STEPS" ]]; then
+  POOL_EXTRA_ARGS+=(--latent_steps "$LATENT_STEPS")
+fi
 if [[ -n "$AGENT_DEVICES" ]]; then
   POOL_EXTRA_ARGS+=(--agent_devices "$AGENT_DEVICES")
 fi
@@ -233,7 +236,6 @@ nohup "$PYTHON" scripts/partition_runner.py \
   --auto_generate_bs "$AUTO_GENERATE_BS" \
   --oom_retry_levels "$OOM_RETRY_LEVELS" \
   --scheduler "$SCHEDULER" \
-  --latent_steps "$LATENT_STEPS" \
   --prefix_postproc "$PREFIX_POSTPROC" \
   --prefix_len "$PREFIX_LEN" \
   --text_mas_context_length "$TEXT_MAS_CONTEXT_LENGTH" \
